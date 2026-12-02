@@ -393,6 +393,120 @@ paths:
               schema: {$ref: "#/components/schemas/Problem"}
               example: {type: "https://ogm.dev/errors/invalid_invite", title: invalid invite, status: 403, detail: "invite code is invalid, used up or expired"}
         "409": {$ref: "#/components/responses/Conflict"}
+  # ------------------------------------------------------------------ single sign-on
+  /v1/auth/config:
+    get:
+      operationId: getAuthConfig
+      tags: [Account & users]
+      summary: Sign-in options
+      description: "**Public.** Whether single sign-on (OpenID Connect, e.g. Zitadel) is configured, and the label for the sign-in button."
+      security: []
+      responses:
+        "200":
+          description: Sign-in options.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  sso: {type: boolean}
+                  name: {type: string, description: "Button label (`--oidc-name`)."}
+                  issuer: {type: string, description: "The identity provider's issuer URL."}
+              example: {sso: true, name: Zitadel, issuer: "https://auth.example.com"}
+  /auth/login:
+    get:
+      operationId: ssoLogin
+      tags: [Account & users]
+      summary: Start a browser sign-in
+      description: |
+        **Public.** Redirects the browser to the identity provider (authorization code flow with PKCE)
+        and sets a short-lived cookie that binds the sign-in to this browser. `404` if single sign-on is not configured.
+      security: []
+      responses:
+        "302": {description: Redirect to the identity provider.}
+        "404": {description: Single sign-on is not configured.}
+        "502": {description: The identity provider is unreachable.}
+  /auth/callback:
+    get:
+      operationId: ssoCallback
+      tags: [Account & users]
+      summary: Finish a browser sign-in
+      description: |
+        **Public.** The identity provider redirects here (register `{public URL}/auth/callback` as the
+        application's redirect URI). The hub redeems the code, verifies the ID token, creates the user on
+        first sign-in and redirects to the dashboard with a session key in the URL fragment (`/#sso=ogms_…`).
+      security: []
+      parameters:
+      - {name: code, in: query, schema: {type: string}}
+      - {name: state, in: query, schema: {type: string}}
+      responses:
+        "302": {description: Redirect to the dashboard with the session key.}
+        "400": {description: State mismatch or expired sign-in.}
+        "403": {description: The user lacks the required role.}
+  /v1/auth/device:
+    post:
+      operationId: startDeviceLogin
+      tags: [Account & users]
+      summary: Start a CLI sign-in (device flow)
+      description: |
+        **Public.** Starts the identity provider's device authorization flow. Show the user
+        `verification_uri_complete` (or `verification_uri` and `user_code`), then poll
+        `POST /v1/auth/device/token` every `interval` seconds.
+      x-ogm-cli: ogm login SERVER --sso
+      security: []
+      responses:
+        "200":
+          description: Device login started.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  handle: {type: string}
+                  user_code: {type: string}
+                  verification_uri: {type: string}
+                  verification_uri_complete: {type: string}
+                  interval: {type: integer}
+                  expire_time: {type: string, format: date-time}
+              example: {handle: dev_EXAMPLE, user_code: WXYZ-1234, verification_uri: "https://auth.example.com/device", verification_uri_complete: "https://auth.example.com/device?user_code=WXYZ-1234", interval: 5, expire_time: "2026-11-04T12:10:00Z"}
+        "404": {$ref: "#/components/responses/NotFound"}
+        "501": {description: The identity provider has no device flow.}
+  /v1/auth/device/token:
+    post:
+      operationId: pollDeviceLogin
+      tags: [Account & users]
+      summary: Poll a CLI sign-in
+      description: |
+        **Public** (the handle is the credential). `202 {"status":"pending"}` until the user approves;
+        then `200` with the user and a session key in `api_key` (`ogms_…`, valid for `--oidc-session-ttl`).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [handle]
+              properties:
+                handle: {type: string}
+      responses:
+        "200":
+          description: Signed in; the user, with a session key in `api_key`.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/User"}
+        "202": {description: "Still waiting for the user (`{\"status\":\"pending\"}`)."}
+        "403": {$ref: "#/components/responses/Forbidden"}
+        "410": {description: The sign-in request expired.}
+  /v1/auth/session:
+    delete:
+      operationId: logout
+      tags: [Account & users]
+      summary: Sign out
+      description: "Revokes the single sign-on session key sent with the request (`ogms_…`)."
+      responses:
+        "204": {description: Revoked.}
+        "400": {$ref: "#/components/responses/BadRequest"}
   /v1/users:
     get:
       operationId: listUsers
@@ -4286,7 +4400,7 @@ components:
       type: object
       description: The kind and scope of the credential behind a request.
       properties:
-        type: {type: string, enum: [user_key, api_key, instance]}
+        type: {type: string, enum: [user_key, api_key, instance, sso_session, sso_token]}
         key_id: {type: string, description: "Scoped API key id (`api_key` only)."}
         project: {type: string, description: "Project the credential is limited to; absent = every project the user can access."}
         role: {type: string, description: "admin, developer, viewer or instance for scoped credentials; the user's role for a personal key."}

@@ -139,6 +139,7 @@ Run a cluster:
 Account:
   ogm join SERVER INVITE_CODE --name NAME     join a cluster with an invite
   ogm login SERVER --key API_KEY              save credentials
+  ogm login SERVER --sso                      sign in through the hub's identity provider (Zitadel, ...)
   ogm status                                  cluster + account summary
   ogm invite [--uses N] [--admin]             create an invite (admin)
   ogm users                                   leaderboard: contributed vs consumed credits

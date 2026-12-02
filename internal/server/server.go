@@ -46,6 +46,8 @@ type Config struct {
 	// challenge listener, for the public URL's host and every networking.custom_domains entry.
 	TLS       bool
 	ACMEEmail string
+	// SSO enables sign-in through an OpenID Connect provider such as Zitadel.
+	SSO SSOConfig
 }
 
 // gatewayBase is the public base URL of the separate gateway listener, or "".
@@ -117,6 +119,7 @@ type Server struct {
 	jwtKid  string
 
 	secretKey []byte // AES-256 key for secrets at rest
+	sso       *sso   // nil unless single sign-on is configured
 
 	poke     chan struct{}
 	pokeJobs chan struct{}
@@ -180,6 +183,9 @@ func New(cfg Config) (*Server, error) {
 	}
 	if err := s.initTrust(); err != nil {
 		return nil, err
+	}
+	if err := s.initSSO(); err != nil {
+		return nil, fmt.Errorf("sso: %w", err)
 	}
 	if err := s.initQuotas(); err != nil {
 		return nil, fmt.Errorf("quotas: %w", err)

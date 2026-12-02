@@ -79,7 +79,7 @@ ogm agent resume
 | **Real home hardware** | Placement respects VRAM the owner's own models are using; GPUs can be shared (`gpu_shared` with a VRAM budget, billed per slice); unified-memory GPUs (DGX Spark/GB10) are supported; agents upgrade in place (`systemctl reload`) and survive crashes without restarting workloads |
 | **Onboarding audit** | `ogm assess`: hardware inventory, CPU/disk benchmark, hub and internet speed test, NAT type, usage-profile recommendations (e.g. gamers keep 200 GB free, CAD users keep 8 cores and 32 GB), and a node tier (anchor/compute/burst) stored on the hub |
 | **Files and S3** | Built-in object store with presigned URLs, plus an [S3-compatible API](docs/s3.md) (SigV4: boto3, aws-cli, rclone, AWS SDKs) |
-| **Cluster services** | [Key-value store](docs/services.md#key-value-store) with compare-and-set and TTL, [cron schedules](docs/services.md#schedules) (enqueue, call, scale), [volume snapshots and migration](docs/services.md#volume-snapshots-and-migration), [scoped API keys](docs/services.md#scoped-api-keys) (admin/developer/viewer per project), [instance identity](docs/services.md#instance-identity) (containers call the hub with their IMDS token, no secrets), [custom domains with automatic TLS](docs/services.md#custom-domains-and-tls), [templates](docs/services.md#templates) |
+| **Cluster services** | [Key-value store](docs/services.md#key-value-store) with compare-and-set and TTL, [cron schedules](docs/services.md#schedules) (enqueue, call, scale), [volume snapshots and migration](docs/services.md#volume-snapshots-and-migration), [scoped API keys](docs/services.md#scoped-api-keys) (admin/developer/viewer per project), [single sign-on](docs/sso.md) (Zitadel or any OIDC provider), [instance identity](docs/services.md#instance-identity) (containers call the hub with their IMDS token, no secrets), [custom domains with automatic TLS](docs/services.md#custom-domains-and-tls), [templates](docs/services.md#templates) |
 | **Observability** | Per-group request, error, latency (p50/p95/p99) and resource metrics, Prometheus `/metrics`, live logs, events |
 | **Interfaces** | Web dashboard, CLI, Go SDK, REST API with OpenAPI 3.1 and interactive docs at `/docs`, `/llms.txt`, and an [MCP server](docs/mcp.md) so AI assistants can run the cluster |
 
@@ -90,6 +90,7 @@ ogm agent resume
 - [docs/api.md](docs/api.md): REST API, gateway, IMDS, webhooks
 - **API reference:** every hub serves an interactive reference at `/docs` (OpenAPI 3.1 at `/openapi.json`, index at `/llms.txt`); route index in [docs/api-surface.md](docs/api-surface.md)
 - [docs/services.md](docs/services.md): KV store, schedules, snapshots, scoped keys, instance identity, metrics, custom domains, templates
+- [docs/sso.md](docs/sso.md): single sign-on with Zitadel or any OpenID Connect provider (dashboard, `ogm login --sso`, service accounts)
 - [docs/s3.md](docs/s3.md): S3-compatible object storage on the hub (boto3, aws-cli, rclone, AWS SDKs)
 - [docs/mcp.md](docs/mcp.md): MCP server for Claude Code/Desktop, Cursor and other AI assistants (`ogm mcp` or `/v1/mcp`)
 - [docs/architecture.md](docs/architecture.md): how it works internally

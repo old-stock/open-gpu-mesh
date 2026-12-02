@@ -2,7 +2,7 @@
 
 # API surface
 
-Every operation of the hub's HTTP API (134 operations). The full reference, with parameters, bodies and examples, is served by every hub at `/docs` (Scalar) and `/openapi.json`; see also [api.md](api.md). Protocol endpoints (gateway, OCI registry, S3) are marked *protocol*. CI fails when this file is stale or a route is undocumented.
+Every operation of the hub's HTTP API (140 operations). The full reference, with parameters, bodies and examples, is served by every hub at `/docs` (Scalar) and `/openapi.json`; see also [api.md](api.md). Protocol endpoints (gateway, OCI registry, S3) are marked *protocol*. CI fails when this file is stale or a route is undocumented.
 
 ## Account & users
 
@@ -13,6 +13,12 @@ Every operation of the hub's HTTP API (134 operations). The full reference, with
 | `GET` | `/v1/me/ledger` | `getMyLedger` | List your credit transactions | `ogm credits` |
 | `POST` | `/v1/invites` | `createInvite` | Create an invite code | `ogm invite [--uses N] [--admin]` |
 | `POST` | `/v1/join` | `joinCluster` | Join the cluster with an invite *(public)* | `ogm join SERVER INVITE_CODE --name NAME` |
+| `GET` | `/v1/auth/config` | `getAuthConfig` | Sign-in options *(public)* |  |
+| `GET` | `/auth/login` | `ssoLogin` | Start a browser sign-in *(public)* |  |
+| `GET` | `/auth/callback` | `ssoCallback` | Finish a browser sign-in *(public)* |  |
+| `POST` | `/v1/auth/device` | `startDeviceLogin` | Start a CLI sign-in (device flow) *(public)* | `ogm login SERVER --sso` |
+| `POST` | `/v1/auth/device/token` | `pollDeviceLogin` | Poll a CLI sign-in *(public)* |  |
+| `DELETE` | `/v1/auth/session` | `logout` | Sign out |  |
 | `GET` | `/v1/users` | `listUsers` | List users (leaderboard) | `ogm users` |
 | `PATCH` | `/v1/users/{name}` | `updateUser` | Change a user's role or grant credits |  |
 

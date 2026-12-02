@@ -587,7 +587,7 @@ type User struct {
 
 // Credential is the kind and scope of the credential behind a request.
 type Credential struct {
-	Type    string `json:"type"`              // user_key | api_key | instance
+	Type    string `json:"type"`              // user_key | api_key | instance | sso_session | sso_token
 	KeyID   string `json:"key_id,omitempty"`  // api_key
 	Project string `json:"project,omitempty"` // "" = every project the user can access
 	Role    string `json:"role"`              // admin | developer | viewer | instance, or the user's role for user keys

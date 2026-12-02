@@ -61,6 +61,13 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 let KEY = localStorage.getItem('ogm_key') || '';
 let PROJECT = localStorage.getItem('ogm_project') || 'default';
 let timer = null, abortLogs = null;
+// Single sign-on hands the session key back in the URL fragment (never sent to a server).
+if (location.hash.startsWith('#sso=')) {
+  const h = new URLSearchParams(location.hash.slice(1));
+  KEY = h.get('sso') || ''; localStorage.setItem('ogm_key', KEY);
+  if (h.get('project')) { PROJECT = h.get('project'); localStorage.setItem('ogm_project', PROJECT); }
+  history.replaceState(null, '', location.pathname + '#/');
+}
 
 async function api(method, path, body, opts = {}) {
   const opt = {method, headers: {'OGM-Api-Key': KEY, ...(opts.headers || {})}};
@@ -79,7 +86,10 @@ async function api(method, path, body, opts = {}) {
   return j;
 }
 function toast(msg, bad) { const t = $('#toast'); t.textContent = msg; t.style.display = 'block'; t.style.borderColor = bad ? 'var(--bad)' : 'var(--line)'; clearTimeout(t._h); t._h = setTimeout(() => t.style.display = 'none', bad ? 7000 : 3000); }
-function logout() { localStorage.removeItem('ogm_key'); KEY = ''; route(); }
+function logout() {
+  if (KEY.startsWith('ogms_')) fetch('/v1/auth/session', {method: 'DELETE', headers: {'OGM-Api-Key': KEY}}).catch(() => {});
+  localStorage.removeItem('ogm_key'); KEY = ''; route();
+}
 const ago = t => { if (!t) return '-'; const s = (Date.now() - new Date(t)) / 1000; if (s < 60) return Math.floor(s) + 's'; if (s < 3600) return Math.floor(s/60) + 'm'; if (s < 172800) return Math.floor(s/3600) + 'h'; return Math.floor(s/86400) + 'd'; };
 const statusPill = s => { const c = {running:'ok',ready:'ok',online:'ok',succeeded:'ok',deploying:'info',allocating:'warn',downloading:'info',creating:'info',pending:'warn',stopping:'warn',stopped:'',offline:'bad',failed:'bad',cancelled:'',paused:'warn',restoring:'info',restored:'ok'}[s] ?? ''; return `<span class="pill ${c}">${esc(s)}</span>`; };
 const gb = mb => (mb/1024).toFixed(mb >= 10240 ? 0 : 1);
@@ -120,6 +130,11 @@ function renderLogin() {
   $('#app').innerHTML = `<div class="login card"><h1>Sign in</h1><p class="hero">Paste your API key (from <span class="mono">ogm server</span> first run, <span class="mono">ogm join</span>, or <span class="mono">ogm dev</span>).</p>
     <input id="k" placeholder="ogm_…" autofocus><div class="row" style="margin-top:12px"><button class="primary" id="go">Sign in</button></div>
     <h2>Have an invite code?</h2><div class="row"><input id="code" placeholder="inv_…" style="flex:1"><input id="uname" placeholder="your-name" style="flex:1"><button id="join">Join</button></div></div>`;
+  fetch('/v1/auth/config').then(r => r.json()).then(c => {
+    if (!c.sso) return;
+    $('.login h1').insertAdjacentHTML('afterend', `<div class="row" style="margin:6px 0 18px"><button class="primary" id="sso">Sign in with ${esc(c.name)}</button></div><p class="hero">or paste an API key:</p>`);
+    $('#sso').onclick = () => { location.href = '/auth/login'; };
+  }).catch(() => {});
   const go = async () => { KEY = $('#k').value.trim(); localStorage.setItem('ogm_key', KEY); route(); };
   $('#go').onclick = go; $('#k').onkeydown = e => e.key === 'Enter' && go();
   $('#join').onclick = async () => {
@@ -343,7 +358,7 @@ async function viewSettings() {
   <div class="card"><b>Contribute a GPU machine</b><p class="mute">Creates a node token. Run the command on a Linux box with Docker + NVIDIA Container Toolkit.</p>
     <div class="row"><input id="nn" placeholder="node name, e.g. alice-4090" style="flex:1"><button class="primary" id="nadd">Create token</button></div><pre id="nout" style="display:none"></pre></div>
   <div class="card"><b>Invite friends</b>${me.role === 'admin' ? `<p class="mute">Each invite code can be used N times.</p><div class="row"><input id="iu" type="number" value="10" style="width:90px"><span class="mute">uses</span><button class="primary" id="inv">Create invite</button></div><pre id="iout" style="display:none"></pre>` : '<p class="mute">Ask an admin for an invite code.</p>'}</div>
-  <div class="card"><b>CLI</b><pre>ogm login ${esc(ci.public_url)} --key ${esc(KEY.slice(0, 8))}…</pre><button id="rot">Rotate my API key</button></div>
+  <div class="card"><b>CLI</b><pre>${KEY.startsWith('ogms_') ? `ogm login ${esc(ci.public_url)} --sso` : `ogm login ${esc(ci.public_url)} --key ${esc(KEY.slice(0, 8))}…`}</pre><button id="rot">Rotate my API key</button></div>
   <div class="card"><b>New project</b><div class="row" style="margin-top:8px"><input id="pn" placeholder="project-name" style="flex:1"><button id="padd">Create</button></div></div>
   </div>`;
   $('#nadd').onclick = async () => { try { const t = await api('POST', '/v1/nodes', {name: $('#nn').value.trim()}); const o = $('#nout'); o.style.display = 'block';

@@ -30,6 +30,8 @@ ogm keys rm key_abc123
 | `developer` | deploy, scale and delete groups; queues, jobs, files, KV, secrets, schedules, snapshots |
 | `admin` | everything the creating user can do in the project |
 
+If the hub uses [single sign-on](sso.md), sign in with `ogm login SERVER --sso` and create scoped keys from that session.
+
 A key bound to a project is rejected for every other project, for `/v1/keys`, and for cluster administration. No scoped key can rotate your personal key or manage users and invites, and only an `admin` key can delete a project or add members. A key can never have more rights than the user who created it. `last_used_time` shows whether a key is still in use.
 
 ## Instance identity

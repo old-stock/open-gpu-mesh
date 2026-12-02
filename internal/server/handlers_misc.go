@@ -38,6 +38,7 @@ func (s *Server) Handler() http.Handler {
 	s.registerS3Routes(mux)
 	s.registerMCPRoutes(mux)
 	s.registerIAMRoutes(mux)
+	s.registerSSORoutes(mux)
 	s.registerKVRoutes(mux)
 	s.registerScheduleRoutes(mux)
 	s.registerSnapshotRoutes(mux)
@@ -130,6 +131,11 @@ func (s *Server) registerMiscRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/me", s.authed(func(w http.ResponseWriter, r *http.Request, u *store.UserRow) {
 		out := s.userAPI(u)
 		cred := &api.Credential{Type: "user_key", Role: u.Role}
+		if k := apiKeyFrom(r); strings.HasPrefix(k, sessionPrefix) {
+			cred.Type = "sso_session"
+		} else if strings.Count(k, ".") == 2 {
+			cred.Type = "sso_token"
+		}
 		if sc := scopeFrom(r.Context()); sc != nil {
 			cred = &api.Credential{Type: "api_key", KeyID: sc.KeyID, Project: sc.Project, Role: sc.Role, Group: sc.Group}
 			if sc.Role == RoleInstance {

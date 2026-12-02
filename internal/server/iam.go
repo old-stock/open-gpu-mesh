@@ -50,6 +50,10 @@ func (s *Server) initIAM() error {
 
 // resolveCredential maps a bearer credential to a user and scope.
 func (s *Server) resolveCredential(key string) (*store.UserRow, *keyScope, string) {
+	if strings.HasPrefix(key, sessionPrefix) {
+		u, why := s.resolveSession(key)
+		return u, nil, why
+	}
 	if u, err := s.st.UserByKey(key); err == nil {
 		return u, nil, ""
 	}
@@ -77,6 +81,9 @@ func (s *Server) resolveCredential(key string) (*store.UserRow, *keyScope, strin
 		return u, &keyScope{KeyID: id, Project: project, Role: role}, ""
 	}
 	if strings.Count(key, ".") == 2 {
+		if u, why, ok := s.resolveOIDCBearer(key); ok {
+			return u, nil, why
+		}
 		claims, err := webhook.VerifyJWT(s.jwtPub, key)
 		if err != nil {
 			return nil, nil, "invalid token: " + err.Error()

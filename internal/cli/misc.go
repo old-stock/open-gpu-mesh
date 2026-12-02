@@ -9,6 +9,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/old-stock/open-gpu-mesh/internal/api"
 	"github.com/old-stock/open-gpu-mesh/internal/assess"
@@ -36,17 +37,67 @@ func cmdJoin(e *env, args []string) {
 func cmdLogin(e *env, args []string) {
 	fs := flag.NewFlagSet("login", flag.ExitOnError)
 	key := fs.String("key", "", "API key")
+	sso := fs.Bool("sso", false, "sign in through the hub's identity provider (e.g. Zitadel) in a browser")
 	project := fs.String("default-project", "default", "default project")
 	pos := parse(fs, args)
-	need(pos, 1, "login SERVER --key API_KEY")
+	need(pos, 1, "login SERVER --key API_KEY | login SERVER --sso")
+	if *sso {
+		ssoLogin(e, strings.TrimRight(pos[0], "/"), *project)
+		return
+	}
 	if *key == "" {
-		fatalf("--key is required")
+		fatalf("--key or --sso is required")
 	}
 	c := client.New(pos[0], *key)
 	u, err := c.Me(e.ctx)
 	check(err)
 	check(saveConfig(Config{Server: strings.TrimRight(pos[0], "/"), APIKey: *key, Project: *project}))
 	fmt.Fprintf(e.out, "logged in to %s as %s (%s)\n", pos[0], u.Name, u.Role)
+}
+
+// ssoLogin runs the OAuth device flow through the hub: the user approves the sign-in
+// in any browser (also on another device), and the CLI receives a session key.
+func ssoLogin(e *env, server, project string) {
+	c := client.New(server, "")
+	var start struct {
+		Handle, UserCode, URI, URIComplete string
+		Interval                           int
+	}
+	var raw map[string]any
+	check(c.Do(e.ctx, "POST", "/v1/auth/device", map[string]string{}, &raw))
+	start.Handle, _ = raw["handle"].(string)
+	start.UserCode, _ = raw["user_code"].(string)
+	start.URI, _ = raw["verification_uri"].(string)
+	start.URIComplete, _ = raw["verification_uri_complete"].(string)
+	if iv, ok := raw["interval"].(float64); ok {
+		start.Interval = int(iv)
+	}
+	open := start.URIComplete
+	if open == "" {
+		open = start.URI
+	}
+	fmt.Fprintf(e.out, "To sign in, open:\n\n  %s\n\nand confirm the code %s\n\nWaiting for approval...\n", open, start.UserCode)
+	if start.Interval < 1 {
+		start.Interval = 5
+	}
+	for {
+		select {
+		case <-e.ctx.Done():
+			fatalf("cancelled")
+		case <-time.After(time.Duration(start.Interval) * time.Second):
+		}
+		var u struct {
+			api.User
+			Status string `json:"status"`
+		}
+		check(c.Do(e.ctx, "POST", "/v1/auth/device/token", map[string]string{"handle": start.Handle}, &u))
+		if u.Status == "pending" || u.APIKey == "" {
+			continue
+		}
+		check(saveConfig(Config{Server: server, APIKey: u.APIKey, Project: project}))
+		fmt.Fprintf(e.out, "logged in to %s as %s (%s); session saved to %s\n", server, u.Name, u.Role, configPath())
+		return
+	}
 }
 
 func cmdStatus(e *env) {

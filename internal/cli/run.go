@@ -45,8 +45,20 @@ func cmdServer(e *env, args []string) {
 	dist := fs.String("dist-dir", os.Getenv("OGM_DIST_DIR"), "directory with ogm-{os}-{arch} binaries served at /dl")
 	starter := fs.Float64("starter-credits", 10, "credits granted to each new member")
 	level := fs.String("log-level", "info", "debug|info|warn|error")
+	oidcIssuer := fs.String("oidc-issuer", os.Getenv("OGM_OIDC_ISSUER"), "OpenID Connect issuer URL for single sign-on, e.g. your Zitadel instance https://auth.example.com")
+	oidcClient := fs.String("oidc-client-id", os.Getenv("OGM_OIDC_CLIENT_ID"), "client ID of the OIDC application")
+	oidcSecret := fs.String("oidc-client-secret", os.Getenv("OGM_OIDC_CLIENT_SECRET"), "client secret (optional; PKCE is always used)")
+	oidcScopes := fs.String("oidc-scopes", os.Getenv("OGM_OIDC_SCOPES"), "extra scopes, space-separated (Zitadel roles: urn:zitadel:iam:org:projects:roles)")
+	oidcAud := fs.String("oidc-audiences", os.Getenv("OGM_OIDC_AUDIENCES"), "extra accepted audiences for Bearer JWTs, comma-separated (e.g. the Zitadel project ID)")
+	oidcRolesClaim := fs.String("oidc-roles-claim", os.Getenv("OGM_OIDC_ROLES_CLAIM"), "claim with the user's roles (default: Zitadel role claims, roles, groups)")
+	oidcAdmin := fs.String("oidc-admin-role", os.Getenv("OGM_OIDC_ADMIN_ROLE"), "role that makes a user a cluster admin (synced at each sign-in)")
+	oidcRequired := fs.String("oidc-required-role", os.Getenv("OGM_OIDC_REQUIRED_ROLE"), "role a user needs to sign in at all (recommended if your IdP allows self-registration)")
+	oidcName := fs.String("oidc-name", envOr("OGM_OIDC_NAME", "SSO"), "sign-in button label, e.g. Zitadel")
+	oidcTTL := fs.Duration("oidc-session-ttl", 7*24*time.Hour, "lifetime of single sign-on sessions")
 	parse(fs, args)
 	srv, err := server.New(server.Config{
+		SSO: server.SSOConfig{Issuer: *oidcIssuer, ClientID: *oidcClient, ClientSecret: *oidcSecret, Scopes: strings.Fields(*oidcScopes),
+			Audiences: splitList(*oidcAud), RolesClaim: *oidcRolesClaim, AdminRole: *oidcAdmin, RequiredRole: *oidcRequired, Name: *oidcName, SessionTTL: *oidcTTL},
 		DataDir: *data, Listen: *listen, PublicURL: *public, GatewayDomain: *gwDomain, GatewayListen: *gwListen, GatewayURL: *gwURL, ClusterName: *name, TLS: *tlsOn, ACMEEmail: *acmeEmail,
 		DistDir: *dist, StarterCredits: *starter, Logger: logger(*level),
 	})
@@ -70,6 +82,16 @@ func cmdServer(e *env, args []string) {
 `, key, cfg.PublicURL, key, cfg.PublicURL)
 	}
 	check(srv.ListenAndServe(e.ctx))
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, x := range strings.Split(s, ",") {
+		if x = strings.TrimSpace(x); x != "" {
+			out = append(out, x)
+		}
+	}
+	return out
 }
 
 func envOr(k, def string) string {
